@@ -1,53 +1,73 @@
-# Facial Feature Extraction Pipeline for Fatigue Analysis
+# Facial Feature & Head Pose Extraction Pipeline for Attention Analysis
 
-This repository contains a comprehensive 3-step pipeline for extracting geometric facial features (EAR, MAR, Gaze) from images and videos. The system is designed to transform raw visual data into behavioral metrics suitable for machine learning models (e.g., drowsiness detection, engagement analysis).
+This repository contains a comprehensive 5-step pipeline for extracting geometric facial features, 3D head pose estimation, and sequential attention classification. The system transforms raw visual data into behavioral and physical metrics suitable for machine learning models (e.g., distraction detection, engagement analysis).
+
+---
 
 ## Pipeline Overview
 
 ### 1. Step 1: Raw Landmark Extraction (`Step 1 - Point detection for images.py`)
-- **Focus:** Static Images.
+- **Focus:** Static Images (Initial face alignment).
 - **Action:** Uses **MediaPipe Face Landmarker** to identify 3D coordinates for eyes, mouth, and iris centers.
-- **Landmarks Tracked:** 21 specific points per face.
+- **Landmarks Tracked:** 21 specific keypoints per face.
 - **Output:** `train_landmarks.csv` and `test_landmarks.csv` containing raw (x, y, z) data.
 
 ### 2. Step 2: Feature Engineering (`Step 2 - EAR MAR Gaze ratios for images.py`)
 - **Focus:** Static Images (Post-processing).
 - **Calculations:**
-  - **EAR (Eye Aspect Ratio):** `(||p1-p5|| + ||p2-p4||) / (2 * ||p0-p3||)`. Detects eye closure.
-  - **MAR (Mouth Aspect Ratio):** Normalized vertical/horizontal mouth distance. Detects yawning.
-  - **Gaze Offset:** Normalizes the iris center position within the eye bounding box (0.0 to 1.0).
+  - **EAR (Eye Aspect Ratio):** Quantifies eye closure to detect blinking.
+  - **MAR (Mouth Aspect Ratio):** Quantifies mouth openness to detect yawning.
+  - **Gaze Offset:** Normalizes the iris center position within the eye bounding box (0.0 to 1.0) for gaze direction.
 - **Output:** `ear_mar_dataset.csv`.
 
-### 3. Step 3: High-Performance Video Analytics (`Step 3 - Feature extraction for videos.py`)
-- **Focus:** Large-scale Video Datasets (e.g., **DAiSEE**).
-- **Optimizations:**
-  - **Multiprocessing:** Parallelizes processing across all available CPU cores.
-  - **Frame Skipping:** Configurable skip rate (e.g., every 2nd frame) for 2x-5x speedup.
-- **Event Detection:**
-  - **Blink Counter:** Increments when EAR drops below 0.2 and recovers.
-  - **Yawn Counter:** Increments when MAR exceeds 0.5.
-- **Data Integration:** Merges per-frame features directly with labels from `AllLabels.csv` (Boredom, Engagement, Confusion, Frustration).
-- **Output:** `daisee_features.csv` (No intermediate raw files needed).
+### 3. Step 3: Video Feature Extraction (`Step 3 - Feature extraction for videos.py`)
+- **Focus:** Video Datasets (e.g., **DAiSEE**).
+- **Optimizations:** Parallelizes processing across multiple CPU cores with optional frame skipping.
+- **Event Detection:** State-machine logic for cumulative blink and yawn counts.
+- **Output:** Raw feature parquets mapping frames to target labels.
+
+### 4. Step 4: Complete Visual Data Extraction (`Step 4 - Complete Visual data.py`)
+- **Focus:** Large-scale Video Datasets (e.g., **DAiSEE**) with Head Pose.
+- **Action:** Integrates standard landmark features with **3D Head Pose Estimation** using a stateful PnP-based solver:
+  - **Head Pose (Yaw, Pitch, Roll):** Solved via `cv2.solvePnP` using 6 stable 3D face points mapped to a generic 3D model.
+  - **Yaw Velocity:** Rolling average change in yaw over time.
+  - **Attention Score:** A geometric metric indicating whether the subject is looking directly at the camera/screen.
+- **Output:** `daisee_features_train.parquet`, `daisee_features_validation.parquet`, and `daisee_features_test.parquet` (No intermediate CSVs required).
+
+### 5. Step 5: Machine Learning Model (`Step 5 - ML Model.py`)
+- **Focus:** Video Attention Classification using Recurrent Neural Networks.
+- **Input:** Parquet files generated in Step 4.
+- **Feature Engineering:**
+  - **Smoothing:** Rolling average (window=5) for EAR, MAR, Gaze, and Head Pose to reduce high-frequency frame noise.
+  - **Attention Label Generation:** Combines DAiSEE labels (Engagement, Boredom, Confusion, Frustration) into a single composite binary `Attention` label based on a tunable labeling threshold.
+- **Sequence Modeling:** Groups data into 10-step sequences (e.g. averaging features across 1-second/30-frame intervals) to capture temporal dynamics.
+- **Architecture:** A Bidirectional LSTM (BiLSTM) network optimized for sequential tabular features.
+- **Optimization:** Dynamic decision threshold tuning using Youden's J statistic on the validation ROC curve (optimizes for balanced class representation).
+- **Output:** Performance metrics, confusion matrices, prediction outputs, and the trained model (`transformer_attention.keras`).
 
 ---
 
 ## Technical Details
 
 ### Key Metrics Defined:
-| Metric | Purpose | Threshold Logic |
+| Metric | Purpose | Threshold Logic / Calculation |
 | :--- | :--- | :--- |
 | **EAR** | Drowsiness / Blinking | Blink detected if EAR < 0.2 |
 | **MAR** | Fatigue / Yawning | Yawn detected if MAR > 0.5 |
-| **Gaze_H** | Attention (Left/Right) | 0.0 (Left) to 1.0 (Right) |
-| **Gaze_V** | Attention (Up/Down) | 0.0 (Up) to 1.0 (Down) |
+| **Gaze_H / Gaze_V** | Attention direction | 0.0 to 1.0 normalized position of iris |
+| **Yaw / Pitch / Roll** | 3D Head Orientation | Calculated via PnP-based 3D alignment |
+| **Attention Score** | Geometric line-of-sight | Product of Yaw and Pitch alignment scores |
 
 ### Requirements:
 - Python 3.10+
 - `mediapipe` (Vision Task API)
 - `opencv-python`
-- `pandas`, `numpy`, `tqdm`
+- `pandas`, `numpy`, `tqdm`, `pyarrow`
+- `tensorflow` / `keras` (version >= 2.11)
+- `scikit-learn`, `matplotlib`
 
 ## Usage Instructions:
 1. Ensure the `face_landmarker.task` model file is located in your environment.
-2. Update the directory paths at the top of each script to point to your local dataset.
-3. For large video datasets, run **Step 3** directly to generate a final feature CSV ready for training.
+2. Update the dataset directory paths at the top of the scripts.
+3. Run **Step 4** to generate the final train, test, and validation feature sets.
+4. Run **Step 5** to train the BiLSTM classifier and save the evaluation metrics.

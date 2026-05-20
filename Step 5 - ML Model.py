@@ -1,5 +1,5 @@
 # ============================================================
-# STEP 4 — VIDEO ATTENTION CLASSIFICATION (TRANSFORMER)
+# STEP 5 — VIDEO ATTENTION CLASSIFICATION (TRANSFORMER)
 # ============================================================
 
 import numpy as np
@@ -45,7 +45,8 @@ WINDOW_SIZE = 10
 
 FEATURE_COLUMNS = [
     "EAR", "MAR", "Gaze_H", "Gaze_V",
-    "BlinkRate", "YawnRate"
+    "BlinkRate", "YawnRate",
+    "Yaw", "Pitch", "Roll", "YawVelocity", "AttentionScore"
 ]
 
 # ============================================================
@@ -62,7 +63,7 @@ print("Data Loaded")
 # ============================================================
 
 def smooth(df):
-    for c in ["EAR","MAR","Gaze_H","Gaze_V"]:
+    for c in ["EAR", "MAR", "Gaze_H", "Gaze_V", "Yaw", "Pitch", "Roll", "YawVelocity", "AttentionScore"]:
         df[c] = df.groupby("ClipID")[c].transform(
             lambda x: x.rolling(5, min_periods=1).mean()
         )
