@@ -37,6 +37,7 @@ This repository contains a comprehensive 5-step pipeline for extracting geometri
 ### 5. Step 5: Machine Learning Model (`Step 5 - ML Model.py`)
 - **Focus:** Video Attention Classification using Recurrent Neural Networks.
 - **Input:** Parquet files generated in Step 4.
+- **Features Used:** 11 sequential features: EAR, MAR, Gaze_H, Gaze_V, BlinkRate, YawnRate, Yaw, Pitch, Roll, YawVelocity, and AttentionScore.
 - **Feature Engineering:**
   - **Smoothing:** Rolling average (window=5) for EAR, MAR, Gaze, and Head Pose to reduce high-frequency frame noise.
   - **Attention Label Generation:** Combines DAiSEE labels (Engagement, Boredom, Confusion, Frustration) into a single composite binary `Attention` label based on a tunable labeling threshold.
@@ -57,6 +58,17 @@ This repository contains a comprehensive 5-step pipeline for extracting geometri
 | **Gaze_H / Gaze_V** | Attention direction | 0.0 to 1.0 normalized position of iris |
 | **Yaw / Pitch / Roll** | 3D Head Orientation | Calculated via PnP-based 3D alignment |
 | **Attention Score** | Geometric line-of-sight | Product of Yaw and Pitch alignment scores |
+
+### Threshold Clarification:
+The pipeline utilizes two distinct thresholds, which must not be confused:
+1. **Labeling Threshold ($T_{label}$)**:
+   - **Where:** Used in `Step 5` during preprocessing (`label()` function).
+   - **Purpose:** Converts the multi-dimensional DAiSEE labels (Engagement, Boredom, Confusion, Frustration) into a single composite score ($[0.0, 3.0]$) and binarizes it.
+   - **Impact:** Changing $T_{label}$ (e.g. from 1.8 to 2.6) **re-labels the dataset**, altering the ground-truth class distribution and dataset balance (e.g., higher thresholds create a more conservative positive class).
+2. **Decision Threshold ($T_{decision}$)**:
+   - **Where:** Used in `Step 5` during model evaluation.
+   - **Purpose:** Binarizes the model's sigmoid output probability ($[0.0, 1.0]$) to generate final predictions (`y_pred`).
+   - **Impact:** Optimized dynamically using **Youden's J statistic** on the validation ROC curve. Changing $T_{decision}$ manages the operating point trade-off between **Precision** and **Recall** for a fixed dataset labeling.
 
 ### Requirements:
 - Python 3.10+
