@@ -8,6 +8,7 @@ from mediapipe.tasks import python
 from mediapipe.tasks.python import vision
 from collections import deque
 from multiprocessing import Pool, cpu_count
+import pyarrow
 
 """
 STEP 3: Optimized Feature Extraction for Videos (DAiSEE)
@@ -26,11 +27,11 @@ Key Features:
 # CONFIGURATION
 # ================================
 DATA_DIRS = {
-    "train": r"C:\Users\shubh\Desktop\Hard disk\College(PG)\Academics at UCSD\Y1Q3\ECE 228 - Machine Learning for Physical Applications\Project\Data\DAiSEE\DataSet\Train",
-    "test": r"C:\Users\shubh\Desktop\Hard disk\College(PG)\Academics at UCSD\Y1Q3\ECE 228 - Machine Learning for Physical Applications\Project\Data\DAiSEE\DataSet\Test",
-    "validation": r"C:\Users\shubh\Desktop\Hard disk\College(PG)\Academics at UCSD\Y1Q3\ECE 228 - Machine Learning for Physical Applications\Project\Data\DAiSEE\DataSet\Validation"
+    "train": r"C:\Users\shubh\Desktop\Data for 228 proj\DAiSEE\DataSet\Train",
+    "test": r"C:\Users\shubh\Desktop\Data for 228 proj\DAiSEE\DataSet\Test",
+    "validation": r"C:\Users\shubh\Desktop\Data for 228 proj\DAiSEE\DataSet\Validation"
 }
-LABELS_CSV = r"C:\Users\shubh\Desktop\Hard disk\College(PG)\Academics at UCSD\Y1Q3\ECE 228 - Machine Learning for Physical Applications\Project\Data\DAiSEE\Labels\AllLabels.csv"
+LABELS_CSV = r"C:\Users\shubh\Desktop\Data for 228 proj\DAiSEE\Labels\AllLabels.csv"
 MODEL_PATH = r"C:\Users\shubh\anaconda3\envs\facemesh_env\face_landmarker.task"
 OUT_CSV    = "daisee_features.csv"
 
@@ -222,7 +223,15 @@ if __name__ == "__main__":
     for res in results:
         all_features.extend(res)
 
-    print(f"Saving to {OUT_CSV}...")
     df_final = pd.DataFrame(all_features)
-    df_final.to_csv(OUT_CSV, index=False)
+    
+    print("Saving train split...")
+    df_final[df_final['split'] == 'train'].to_parquet("daisee_features_train.parquet", index=False)
+
+    print("Saving test split...")
+    df_final[df_final['split'] == 'test'].to_parquet("daisee_features_test.parquet", index=False)
+
+    print("Saving validation split...")
+    df_final[df_final['split'] == 'validation'].to_parquet("daisee_features_validation.parquet", index=False)
+
     print("Successfully completed!")
