@@ -50,8 +50,8 @@ import matplotlib.pyplot as plt
 # CONFIG
 # ─────────────────────────────────────────────────────────────────
 
-FEATURES_CSV = "D:/ECE228/Project/features.csv"
-OUT_DIR      = "D:/ECE228/Project/model_output"
+FEATURES_CSV = "E:/Project/features.csv"
+OUT_DIR      = "E:/Project/model_output"
 
 # "distracted" is the positive class for precision/recall —
 # catching distraction is the goal of the system.
@@ -86,8 +86,9 @@ def load_data():
     feature_cols = [c for c in df.columns if c not in meta_cols]
 
     X = df[feature_cols].fillna(0.0).values
-    y = df["label"].values
-    groups = df["person"].values
+    # Clean numpy array conversion to avoid pyarrow indexing TypeError
+    y = np.array(df["label"].tolist())
+    groups = np.array(df["person"].tolist())
 
     return X, y, groups, feature_cols
 
@@ -167,7 +168,7 @@ def plot_confusion(results, labels, out_path):
     for i in range(len(labels)):
         for j in range(len(labels)):
             ax.text(j, i, str(cm[i, j]), ha="center", va="center",
-                    color="white" if cm[i, j] > thresh else "black", fontsize=14)
+                     color="white" if cm[i, j] > thresh else "black", fontsize=14)
     fig.colorbar(im, fraction=0.046, pad=0.04)
     fig.tight_layout()
     fig.savefig(out_path, dpi=140)

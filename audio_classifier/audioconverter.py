@@ -39,10 +39,10 @@ from sklearn.model_selection import GroupShuffleSplit
 # CONFIGURATION
 # ─────────────────────────────────────────────────────────────────
 
-RAW_DIR          = "D:/ECE228/Project/audio"                     # contains Gilbert_Strang/, Patrik_Winston/, ...
-CONVERTED_DIR    = "D:/ECE228/Project/audio_conversion_output"    # 16k mono WAV output
-CHUNKS_DIR       = "D:/ECE228/Project/audio_chunks"               # split chunks output
-TRANSCRIPT_DIR   = "D:/ECE228/Project/audio_transcripts"          # whisper JSON output
+RAW_DIR          = "E:/Project/audio"                     # contains Gilbert_Strang/, Patrik_Winston/, ...
+CONVERTED_DIR    = "E:/Project/audio_conversion_output"    # 16k mono WAV output
+CHUNKS_DIR       = "E:/Project/audio_chunks"               # split chunks output
+TRANSCRIPT_DIR   = "E:/Project/audio_transcripts"          # whisper JSON output
 
 # Person name → initials. The keys are the subfolder names under RAW_DIR,
 # the values are used everywhere downstream (chunk filenames, output folders).
@@ -75,14 +75,13 @@ TARGET_CHANNELS = 1       # mono
 
 WHISPER_MODEL   = "base"  # "tiny" / "base" / "small"
 
-MIN_CHUNK_SEC   = 30
-MAX_CHUNK_SEC   = 60
-MIN_PAUSE_SEC   = 2.0   # raised from 1.2 — forces cuts onto genuine pauses,
-                        # not tiny gaps between words (improves boundary quality)
+MIN_CHUNK_SEC   = 5
+MAX_CHUNK_SEC   = 10
+MIN_PAUSE_SEC   = 1.0   # lowered from 2.0 to allow shorter pause splits at 5-10s resolution
 
 # Quality filter thresholds
 MIN_SPEECH_RATIO = 0.30
-MIN_DURATION_SEC = 20
+MIN_DURATION_SEC = 5
 RMS_THRESHOLD    = 0.01
 
 # Train/test split
@@ -210,7 +209,9 @@ def stage1_convert_all():
     extensions = {".mp3", ".mp4", ".m4a", ".wav", ".webm", ".mkv", ".flac", ".aac", ".ogg"}
     raw_root = os.path.abspath(RAW_DIR)
     input_files = []
-    for root, _, files in os.walk(raw_root):
+    for root, dirs, files in os.walk(raw_root):
+        # Prevent walking into lecture folders
+        dirs[:] = [d for d in dirs if d not in ("Gilbert_Strang", "Patrik_Winston")]
         for fname in files:
             if Path(fname).suffix.lower() in extensions:
                 input_files.append(os.path.join(root, fname))
@@ -485,6 +486,12 @@ def stage3_split_all(transcripts):
             continue
 
         cuts = find_pause_based_cuts(result)
+        if len(cuts) <= 1:
+            # Empty transcript (e.g. typing or silence) -> force-split at fixed 45-second intervals
+            audio_len_sec = AudioSegment.from_wav(wav_path).duration_seconds
+            cuts = list(np.arange(0.0, audio_len_sec, (MAX_CHUNK_SEC + MIN_CHUNK_SEC) / 2))
+            if not cuts or cuts[-1] < audio_len_sec:
+                cuts.append(audio_len_sec)
         chunks = split_audio(
             wav_path,
             cuts,
@@ -492,6 +499,19 @@ def stage3_split_all(transcripts):
             speaker_name=initials,
             chunk_basename=chunk_basename,
         )
+        if not chunks:
+            # If no chunks were created (e.g. all pause-based chunks were too short), fallback to fixed intervals
+            audio_len_sec = AudioSegment.from_wav(wav_path).duration_seconds
+            cuts = list(np.arange(0.0, audio_len_sec, (MAX_CHUNK_SEC + MIN_CHUNK_SEC) / 2))
+            if not cuts or cuts[-1] < audio_len_sec:
+                cuts.append(audio_len_sec)
+            chunks = split_audio(
+                wav_path,
+                cuts,
+                output_dir=chunks_dir,
+                speaker_name=initials,
+                chunk_basename=chunk_basename,
+            )
         print(f"  - {initials}/{stem}: {len(chunks)} chunks created")
         all_meta.extend(chunks)
 
@@ -529,7 +549,10 @@ def assess_chunk_quality(wav_path):
     voiced_frames = int(np.sum(rms > RMS_THRESHOLD))
     speech_ratio = voiced_frames / len(rms) if len(rms) > 0 else 0.0
 
-    if speech_ratio < MIN_SPEECH_RATIO:
+    # Check if this is a known attentive category from the source filename
+    is_attentive_source = any(k in Path(wav_path).name.lower() for k in ["focused", "brief"])
+
+    if speech_ratio < MIN_SPEECH_RATIO and not is_attentive_source:
         return {"is_good": False, "reason": "too_silent",
                 "duration": duration, "speech_ratio": speech_ratio,
                 "mean_rms": mean_rms}

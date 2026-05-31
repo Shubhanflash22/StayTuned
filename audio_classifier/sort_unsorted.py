@@ -43,7 +43,7 @@ from collections import defaultdict
 # CONFIG  — must match the rest of the pipeline
 # ─────────────────────────────────────────────────────────────────
 
-PROJECT_DIR    = "D:/ECE228/Project"
+PROJECT_DIR    = "E:/Project"
 UNSORTED_DIR   = f"{PROJECT_DIR}/unsorted_audios"
 AUDIO_DIR      = f"{PROJECT_DIR}/audio"
 

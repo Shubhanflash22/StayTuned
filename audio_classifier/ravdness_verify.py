@@ -54,9 +54,9 @@ except ImportError:
 # ─────────────────────────────────────────────────────────────────
 
 # Point this at the unzipped RAVDESS folder (the one containing Actor_01, ...)
-RAVDESS_DIR = "D:/ECE228/Project/RAVDESS"
+RAVDESS_DIR = "E:/Project/RAVDESS"
 
-OUTPUT_CSV  = "D:/ECE228/Project/ravdess_features.csv"
+OUTPUT_CSV  = "E:/Project/ravdess_features.csv"
 
 # RAVDESS emotion code -> name (the 3rd field of the filename)
 RAVDESS_EMOTIONS = {

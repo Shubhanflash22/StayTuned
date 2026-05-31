@@ -6,7 +6,7 @@ and whether the word ORDER looks sane.
 import os, re
 from pathlib import Path
 
-GROUND_TRUTH_DIR = "D:/ECE228/Project/transcript_ground_truth"
+GROUND_TRUTH_DIR = "E:/Project/transcript_ground_truth"
 
 def extract_pdfplumber(path):
     import pdfplumber

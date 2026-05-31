@@ -38,8 +38,8 @@ from reportlab.platypus import (
 # CONFIG  — must match audioconverter.py
 # ─────────────────────────────────────────────────────────────────
 
-TRANSCRIPT_DIR = "D:/ECE228/Project/audio_transcripts"
-OUTPUT_DIR     = "D:/ECE228/Project/audio_transcripts/_readable"
+TRANSCRIPT_DIR = "E:/Project/audio_transcripts"
+OUTPUT_DIR     = "E:/Project/audio_transcripts/_readable"
 
 # Group consecutive Whisper segments into a single readable paragraph
 # until this many seconds of speech have accumulated. Larger = fewer,
