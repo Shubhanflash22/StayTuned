@@ -44,14 +44,26 @@ CONVERTED_DIR    = "D:/ECE228/Project/audio_conversion_output"    # 16k mono WAV
 CHUNKS_DIR       = "D:/ECE228/Project/audio_chunks"               # split chunks output
 TRANSCRIPT_DIR   = "D:/ECE228/Project/audio_transcripts"          # whisper JSON output
 
-# Professor name → initials. The keys are the subfolder names under RAW_DIR,
+# Person name → initials. The keys are the subfolder names under RAW_DIR,
 # the values are used everywhere downstream (chunk filenames, output folders).
+#
+# IMPORTANT: every value MUST be unique. If two folders map to the same
+# initials, their data silently merges in audio_conversion_output/ and
+# (worse) the speaker-aware train/test split breaks because the model
+# treats them as the same person. Add a row here whenever a new person
+# joins, and pick a unique code.
 PROFESSOR_INITIALS = {
+    # Lecture sources
     "Gilbert_Strang": "GS",
     "Patrik_Winston": "PW",
-    # Add more here as you collect lectures:
-    # "Walter_Lewin": "WL",
-    # "Andrew_Ng":    "AN",
+    # Team members — explicit unique codes (single-letter fallback would
+    # collide for Shlok / Shubhan / Shambhavi which all start with 'S')
+    "Shlok":          "SHL",
+    "Shubhan":        "SHU",
+    "Shambhavi":      "SHA",
+    "Mitali":         "MIT",
+    # Test (external, non-team) people go here as you add them, e.g.:
+    # "TestPerson_A": "TPA",
 }
 
 # When the suffix below is present in a transcript folder name we strip it.
@@ -100,12 +112,54 @@ def _resolve_workers(n=None):
 
 
 def professor_initials(prof_folder: str) -> str:
-    """Get initials for a professor; fallback to uppercase letters of name parts."""
+    """Get the unique short code for a person/professor folder.
+
+    Strategy:
+      1. Explicit lookup in PROFESSOR_INITIALS (preferred — always unique).
+      2. Fallback if not listed: take the FIRST THREE letters of the folder
+         name in uppercase, so a single-word name like 'Shubhan' yields
+         'SHU' (not the dangerously-collision-prone single 'S'). For
+         multi-word folders ('Gilbert_Strang') first-letter-of-each-part
+         is still used because it makes more sense ('GS').
+
+    A warning is printed for any fallback so the user knows they should
+    add an explicit entry to PROFESSOR_INITIALS.
+    """
     if prof_folder in PROFESSOR_INITIALS:
         return PROFESSOR_INITIALS[prof_folder]
-    # Fallback: take first letter of each underscore-separated token
+
     parts = prof_folder.split("_")
-    return "".join(p[0].upper() for p in parts if p)
+    if len(parts) >= 2:
+        code = "".join(p[0].upper() for p in parts if p)
+    else:
+        # Single-word folder — first 3 chars is far safer than first 1
+        code = prof_folder[:3].upper()
+
+    print(f"  [WARN] '{prof_folder}' is not in PROFESSOR_INITIALS — "
+          f"using fallback code '{code}'. Add an explicit unique entry to "
+          f"PROFESSOR_INITIALS to avoid collisions.")
+    return code
+
+
+def _validate_initials_map():
+    """Refuse to start if PROFESSOR_INITIALS contains a duplicate value.
+    Two folders mapping to the same code would silently merge their data
+    and quietly break the speaker-aware train/test split.
+    """
+    seen = {}
+    for folder, code in PROFESSOR_INITIALS.items():
+        if code in seen:
+            raise ValueError(
+                f"PROFESSOR_INITIALS has a duplicate code '{code}' — "
+                f"used for BOTH '{seen[code]}' and '{folder}'. "
+                f"Every value in PROFESSOR_INITIALS must be unique. "
+                f"Edit the dictionary at the top of this file."
+            )
+        seen[code] = folder
+
+
+# Run the validation as soon as the module loads.
+_validate_initials_map()
 
 
 # ─────────────────────────────────────────────────────────────────
