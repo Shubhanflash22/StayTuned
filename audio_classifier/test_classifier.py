@@ -27,7 +27,7 @@ WHAT IT REPORTS
 
 USAGE
   python test_classifier.py
-  python test_classifier.py --dir D:/ECE228/Project/audio_chunks/TestPerson_A
+  python test_classifier.py --dir E:/Project/audio_chunks/TestPerson_A
   python test_classifier.py --no-detailed     # skip per-chunk lines
 """
 
@@ -54,12 +54,12 @@ from feature_extractor import extract_features, label_from_filename
 # CONFIG
 # ─────────────────────────────────────────────────────────────────
 
-MODEL_PATH       = "D:/ECE228/Project/model_output/trained_model.joblib"
-DEFAULT_TEST_DIR = "D:/ECE228/Project/F_focused"
+MODEL_PATH       = "E:/Project/model_output/trained_model.joblib"
+DEFAULT_TEST_DIR = "E:/Project/F_focused"
 POSITIVE_LABEL   = "distracted"   # priority class for precision/recall
 
 # Folders inside the test dir to ignore
-IGNORE_DIRS = {"_metadata", "_readable", "_transcripts"}
+IGNORE_DIRS = {"_metadata", "_readable", "_transcripts", "GS", "PW"}
 
 
 # ─────────────────────────────────────────────────────────────────

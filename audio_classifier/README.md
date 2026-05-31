@@ -16,7 +16,7 @@ This subsystem is responsible for:
 
 - Preprocessing raw audio (any format) into uniform, model-ready data
 - Transcribing lectures with word-level timestamps
-- Cutting audio into clean, pause-aligned 30–60 second chunks
+- Cutting audio into clean, pause-aligned 5–10 second chunks
 - Extracting ~75 audio features per chunk
 - Training and cross-validating a binary attention classifier
 - Producing a single `s_audio` attention score in [0, 1] for the
@@ -81,7 +81,7 @@ labelled data) and as a **live score** (for real-time deployment).
 ## 1. Folder Layout
 
 The audio component expects this layout under the project root
-(`D:/ECE228/Project/` in the configured scripts):
+(`E:/Project/` in the configured scripts):
 
 ```
 Project/
@@ -223,16 +223,19 @@ chunks in `audio_chunks/`, and runs verification.
    if at least one file actually needs transcribing.
 
 3. **Stage 3 — Split at natural pauses.** Word timestamps are scanned for
-   gaps ≥ `MIN_PAUSE_SEC` (2.0 s) and a cut is placed at the **midpoint
+   gaps ≥ `MIN_PAUSE_SEC` (1.0 s) and a cut is placed at the **midpoint
    of the silence gap** when the current chunk has reached `MIN_CHUNK_SEC`
-   (30 s). A chunk is force-cut at `MAX_CHUNK_SEC` (60 s) if no pause
-   occurred. Cutting at the midpoint of silence gives both edges of each
-   chunk a buffer of quiet, which improves boundary quality.
+   (5 s). A chunk is force-cut at `MAX_CHUNK_SEC` (10 s) if no pause
+   occurred. If the transcript is empty (e.g., pure typing or silence),
+   the system falls back to fixed-interval blind splits via `pydub` so
+   valuable focused data is not dropped.
 
 4. **Stage 4 — Quality filter.** Each chunk is loaded and assessed via RMS
    energy. Rejection reasons:
-   - `too_short` — duration < 20 s
-   - `too_silent` — fewer than 30 % of frames at voice-level energy
+   - `too_short` — duration < 5 s
+   - `too_silent` — fewer than 30 % of frames at voice-level energy.
+     *Note: Chunks originating from files labelled `focused` or `brief`
+     automatically bypass this check so quiet study data is retained.*
    - `uniform_loud_likely_music` — high but flat energy
    - Otherwise `ok` (kept). Three CSVs are written per person:
      `metadata_all.csv`, `metadata_with_quality.csv`, `metadata_clean.csv`.
@@ -711,7 +714,7 @@ it is cached and never re-downloaded.
 
 **`feature_extractor.py` writes 0 rows**
 Likely the clips were too short and got filtered. Record clips of at
-least 60–90 seconds, and check `audio_chunks/<Person>/metadata_with_quality.csv`
+least 15–30 seconds, and check `audio_chunks/<Person>/metadata_with_quality.csv`
 to see which chunks were rejected and why.
 
 **`train_model.py` says "need ≥ 2 participants"**

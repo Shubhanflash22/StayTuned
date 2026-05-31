@@ -48,8 +48,8 @@ except ImportError:
 # CONFIG
 # ─────────────────────────────────────────────────────────────────
 
-CHUNKS_DIR  = "D:/ECE228/Project/audio_chunks"      # where the student chunks live
-OUTPUT_CSV  = "D:/ECE228/Project/features.csv"
+CHUNKS_DIR  = "E:/Project/audio_chunks"      # where the student chunks live
+OUTPUT_CSV  = "E:/Project/features.csv"
 SAMPLE_RATE = 16000
 
 # Filename keyword -> label. Checked in order; first match wins.
@@ -62,8 +62,8 @@ LABEL_KEYWORDS = [
     ("distract",    "distracted"),
 ]
 
-# Folders inside CHUNKS_DIR to ignore (metadata, not audio)
-IGNORE_DIRS = {"_metadata", "_readable", "_transcripts"}
+# Folders inside CHUNKS_DIR to ignore (metadata, not audio, or ignored lecture sources)
+IGNORE_DIRS = {"_metadata", "_readable", "_transcripts", "GS", "PW"}
 
 
 # ─────────────────────────────────────────────────────────────────

@@ -37,7 +37,7 @@ from pathlib import Path
 # ─────────────────────────────────────────────────────────────────
 
 # RAW audio goes here. audioconverter.py reads from this folder.
-RAW_DIR = "D:/ECE228/Project/audio"
+RAW_DIR = "E:/Project/audio"
 
 # Team members. Add more names here whenever new people join —
 # setup will only create folders that don't already exist, so

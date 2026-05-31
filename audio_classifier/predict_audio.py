@@ -25,9 +25,9 @@ WHAT IT REPORTS PER FILE
   - A single verdict: most likely state of the recording overall
 
 USAGE
-  python predict_audio.py D:/ECE228/Project/F_Focused
+  python predict_audio.py E:/Project/F_Focused
   python predict_audio.py path/to/single_file.wav
-  python predict_audio.py D:/ECE228/Project/F_Focused --window-sec 30
+  python predict_audio.py E:/Project/F_Focused --window-sec 30
                               # use shorter sub-chunks
 """
 
@@ -51,7 +51,7 @@ from feature_extractor import extract_features
 # CONFIG
 # ─────────────────────────────────────────────────────────────────
 
-MODEL_PATH      = "D:/ECE228/Project/model_output/trained_model.joblib"
+MODEL_PATH      = "E:/Project/model_output/trained_model.joblib"
 
 # How the model expects its input audio: 30-60s chunks. We split long
 # recordings into windows of this length before predicting on each.
@@ -59,7 +59,7 @@ WINDOW_SEC      = 45
 SAMPLE_RATE     = 16000
 
 # Folder for temporary chunk files written during prediction
-TMP_DIR         = "D:/ECE228/Project/_predict_tmp"
+TMP_DIR         = "E:/Project/_predict_tmp"
 
 
 # ─────────────────────────────────────────────────────────────────

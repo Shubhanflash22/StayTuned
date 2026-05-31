@@ -38,8 +38,8 @@ import matplotlib.pyplot as plt
 # CONFIG
 # ─────────────────────────────────────────────────────────────────
 
-FEATURES_CSV   = "D:/ECE228/Project/features.csv"
-MODEL_OUT      = "D:/ECE228/Project/model_output"
+FEATURES_CSV   = "E:/Project/features.csv"
+MODEL_OUT      = "E:/Project/model_output"
 RESULTS_TXT    = f"{MODEL_OUT}/model_results.txt"
 SMOOTHING_TXT  = f"{MODEL_OUT}/smoothing_results.txt"
 

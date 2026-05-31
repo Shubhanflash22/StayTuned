@@ -54,9 +54,9 @@ import matplotlib.pyplot as plt
 # CONFIG
 # ─────────────────────────────────────────────────────────────────
 
-FEATURES_CSV = "D:/ECE228/Project/features.csv"
-MODEL_PATH   = "D:/ECE228/Project/model_output/trained_model.joblib"
-OUT_DIR      = "D:/ECE228/Project/model_output"
+FEATURES_CSV = "E:/Project/features.csv"
+MODEL_PATH   = "E:/Project/model_output/trained_model.joblib"
+OUT_DIR      = "E:/Project/model_output"
 
 POSITIVE_LABEL = "distracted"
 

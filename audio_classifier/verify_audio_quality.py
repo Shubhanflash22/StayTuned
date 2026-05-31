@@ -50,11 +50,11 @@ except ImportError:
 # CONFIG — matches audio_preprocessing_pipeline.py
 # ─────────────────────────────────────────────────────────────────
 
-CONVERTED_DIR    = "D:/ECE228/Project/audio_conversion_output"
-CHUNKS_DIR       = "D:/ECE228/Project/audio_chunks"
-TRANSCRIPT_DIR   = "D:/ECE228/Project/audio_transcripts"
-GROUND_TRUTH_DIR = "D:/ECE228/Project/transcript_ground_truth"
-REPORT_PATH      = "D:/ECE228/Project/audio_chunks/verification_report.csv"
+CONVERTED_DIR    = "E:/Project/audio_conversion_output"
+CHUNKS_DIR       = "E:/Project/audio_chunks"
+TRANSCRIPT_DIR   = "E:/Project/audio_transcripts"
+GROUND_TRUTH_DIR = "E:/Project/transcript_ground_truth"
+REPORT_PATH      = "E:/Project/audio_chunks/verification_report.csv"
 
 # Folder suffixes used inside TRANSCRIPT_DIR / GROUND_TRUTH_DIR
 SUFFIX_GENERATED = "_Generated"   # e.g. audio_transcripts/GS_Generated/

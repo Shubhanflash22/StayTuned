@@ -34,7 +34,7 @@ import sys
 # The folder to scan. By default this is the raw input folder of the
 # main pipeline — i.e. where teammates drop their recordings.
 # (NOT audio_conversion_output/ — that folder already contains WAVs.)
-DEFAULT_INPUT_DIR = r"D:\ECE228\Project\audio"
+DEFAULT_INPUT_DIR = r"E:\Project\audio"
 
 # File extensions we will convert. Case-insensitive.
 SOURCE_EXTENSIONS = {".m4a", ".mp3"}

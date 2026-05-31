@@ -44,7 +44,7 @@ from pathlib import Path
 # CONFIG  — must match the other scripts
 # ─────────────────────────────────────────────────────────────────
 
-PROJECT_DIR    = "D:/ECE228/Project"
+PROJECT_DIR    = "E:/Project"
 RAW_DIR        = f"{PROJECT_DIR}/audio"
 CHUNKS_DIR     = f"{PROJECT_DIR}/audio_chunks"
 FEATURES_CSV   = f"{PROJECT_DIR}/features.csv"
