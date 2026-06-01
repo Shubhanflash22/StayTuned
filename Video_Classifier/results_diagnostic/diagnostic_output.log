@@ -1,0 +1,249 @@
+============================================================
+DIAGNOSTIC BASELINE — XGBoost + RandomForest
+============================================================
+
+Loading data …
+  Train: 1,645,258 rows   Val: 516,276   Test: 517,709
+  Train: 50.4% attentive
+  Val: 35.4% attentive
+  Test: 49.7% attentive
+
+Smoothing …
+Adding Δ-features …
+
+Building flat windows (stride=60 train, 60 eval) …
+  X_train: (5481, 60)  X_val: (1720, 60)  X_test: (1723, 60)
+  Train balance: 50.4% attentive
+  Val balance: 35.3% attentive
+  Test balance: 49.6% attentive
+
+============================================================
+SPEARMAN CORRELATION — window-mean features vs soft label
+============================================================
+    Feature  Spearman_r  p_value
+  BlinkRate     -0.1245   0.0000
+YawVelocity     -0.1078   0.0000
+        EAR      0.0974   0.0000
+       Roll      0.0789   0.0000
+     Gaze_V      0.0258   0.0562
+      Pitch      0.0164   0.2254
+      dRoll      0.0148   0.2734
+        Yaw      0.0111   0.4105
+       dEAR      0.0092   0.4981
+       dMAR     -0.0059   0.6624
+     Gaze_H      0.0034   0.8015
+       dYaw      0.0030   0.8252
+        MAR      0.0028   0.8383
+   YawnRate     -0.0028   0.8380
+     dPitch     -0.0007   0.9573
+
+============================================================
+FITTING RANDOM FOREST
+============================================================
+
+============================================================
+MODEL: RandomForest
+============================================================
+
+  [Train]
+    Windows : 5,481
+    ROC-AUC : 0.8738
+    Accuracy: 0.7858
+    Macro F1: 0.7858
+    ── Clip-level (n=5481) ──
+    Clip AUC: 0.8738
+    Clip Acc: 0.7858
+    Clip MF1: 0.7858
+
+               precision    recall  f1-score   support
+
+Not Attentive      0.783     0.786     0.785      2721
+    Attentive      0.788     0.786     0.787      2760
+
+     accuracy                          0.786      5481
+    macro avg      0.786     0.786     0.786      5481
+ weighted avg      0.786     0.786     0.786      5481
+
+
+  [Val]
+    Windows : 1,720
+    ROC-AUC : 0.6074
+    Accuracy: 0.6087
+    Macro F1: 0.5790
+    ── Clip-level (n=1720) ──
+    Clip AUC: 0.6074
+    Clip Acc: 0.6087
+    Clip MF1: 0.5790
+
+               precision    recall  f1-score   support
+
+Not Attentive      0.706     0.676     0.691      1112
+    Attentive      0.450     0.485     0.467       608
+
+     accuracy                          0.609      1720
+    macro avg      0.578     0.581     0.579      1720
+ weighted avg      0.616     0.609     0.612      1720
+
+
+  [Test]
+    Windows : 1,723
+    ROC-AUC : 0.6303
+    Accuracy: 0.5990
+    Macro F1: 0.5965
+    ── Clip-level (n=1723) ──
+    Clip AUC: 0.6303
+    Clip Acc: 0.5990
+    Clip MF1: 0.5965
+
+               precision    recall  f1-score   support
+
+Not Attentive      0.589     0.672     0.628       868
+    Attentive      0.612     0.525     0.565       855
+
+     accuracy                          0.599      1723
+    macro avg      0.601     0.598     0.597      1723
+ weighted avg      0.601     0.599     0.597      1723
+
+
+Top 20 RF feature importances:
+    Feature  Importance
+   EAR_mean    0.038339
+ Gaze_V_std    0.033485
+    EAR_min    0.030141
+ dPitch_std    0.029861
+ dPitch_min    0.027834
+   Roll_max    0.027523
+   MAR_mean    0.025532
+    EAR_std    0.024889
+Gaze_V_mean    0.024689
+  Roll_mean    0.024524
+ Gaze_H_std    0.023226
+  dRoll_std    0.022900
+   dMAR_std    0.022785
+   Roll_min    0.021616
+    MAR_max    0.021440
+ Gaze_V_min    0.021040
+   dEAR_std    0.021034
+    MAR_std    0.019806
+   dMAR_max    0.019685
+    EAR_max    0.019684
+
+============================================================
+FITTING XGBOOST
+============================================================
+  Best iteration: 95
+
+============================================================
+MODEL: XGBoost
+============================================================
+
+  [Train]
+    Windows : 5,481
+    ROC-AUC : 0.8926
+    Accuracy: 0.8044
+    Macro F1: 0.8044
+    ── Clip-level (n=5481) ──
+    Clip AUC: 0.8926
+    Clip Acc: 0.8044
+    Clip MF1: 0.8044
+
+               precision    recall  f1-score   support
+
+Not Attentive      0.805     0.799     0.802      2721
+    Attentive      0.804     0.809     0.806      2760
+
+     accuracy                          0.804      5481
+    macro avg      0.804     0.804     0.804      5481
+ weighted avg      0.804     0.804     0.804      5481
+
+
+  [Val]
+    Windows : 1,720
+    ROC-AUC : 0.6030
+    Accuracy: 0.6105
+    Macro F1: 0.5748
+    ── Clip-level (n=1720) ──
+    Clip AUC: 0.6030
+    Clip Acc: 0.6105
+    Clip MF1: 0.5748
+
+               precision    recall  f1-score   support
+
+Not Attentive      0.700     0.696     0.698      1112
+    Attentive      0.450     0.454     0.452       608
+
+     accuracy                          0.610      1720
+    macro avg      0.575     0.575     0.575      1720
+ weighted avg      0.611     0.610     0.611      1720
+
+
+  [Test]
+    Windows : 1,723
+    ROC-AUC : 0.6258
+    Accuracy: 0.5891
+    Macro F1: 0.5858
+    ── Clip-level (n=1723) ──
+    Clip AUC: 0.6258
+    Clip Acc: 0.5891
+    Clip MF1: 0.5858
+
+               precision    recall  f1-score   support
+
+Not Attentive      0.579     0.673     0.623       868
+    Attentive      0.603     0.504     0.549       855
+
+     accuracy                          0.589      1723
+    macro avg      0.591     0.588     0.586      1723
+ weighted avg      0.591     0.589     0.586      1723
+
+
+Top 20 XGB feature importances (gain):
+         Feature  Importance
+      Gaze_V_std    0.032499
+      dPitch_std    0.026052
+        EAR_mean    0.025644
+    YawnRate_max    0.023284
+        dYaw_std    0.022946
+         MAR_max    0.022801
+        MAR_mean    0.022556
+       dRoll_std    0.022284
+YawVelocity_mean    0.021514
+         MAR_std    0.020902
+       Roll_mean    0.020612
+         EAR_min    0.020347
+        dMAR_max    0.020155
+        Roll_min    0.019789
+        dMAR_std    0.019201
+      dPitch_min    0.019156
+        Roll_max    0.019080
+         EAR_std    0.019003
+     Gaze_V_mean    0.018932
+         Yaw_min    0.018821
+
+============================================================
+SUMMARY
+============================================================
+Split RF_AUC RF_ClipAUC RF_Acc RF_MacroF1 XGB_AUC XGB_ClipAUC XGB_Acc XGB_MacroF1
+Train 0.8738     0.8738 0.7858     0.7858  0.8926      0.8926  0.8044      0.8044
+  Val 0.6074     0.6074 0.6087     0.5790  0.6030      0.6030  0.6105      0.5748
+ Test 0.6303     0.6303 0.5990     0.5965  0.6258      0.6258  0.5891      0.5858
+
+============================================================
+DIAGNOSIS
+============================================================
+
+  ℹ  Val ROC-AUC 0.56–0.64.
+     Weak but real signal in the features.  The BiLSTM should be
+     able to reach or exceed this with good temporal modelling.
+     If BiLSTM is stuck at ~0.55, investigate training dynamics
+     (LR, focal loss tuning, gradient flow) before adding features.
+
+
+Outputs saved to: results_diagnostic/
+  spearman_correlation.csv
+  rf_feature_importance.csv
+  xgb_feature_importance.csv
+  summary.csv
+  diagnostic_output.log
+
+DONE
