@@ -112,7 +112,7 @@ The **primary visual approach** does not train end-to-end on pixels. It extracts
 | **1** | `Step 1 - Point detection for images.py` | MediaPipe Face Landmarker on static images; 21 keypoints (eyes, mouth, irises) | `train_landmarks.csv`, `test_landmarks.csv` |
 | **2** | `Step 2 - EAR MAR Gaze ratios for images.py` | EAR (blink), MAR (yawn), normalized gaze offsets from landmarks | `ear_mar_dataset.csv` |
 | **3** | `Step 3 - Feature extraction for videos.py` | DAiSEE videos: parallel CPU extraction, blink/yawn state machines, optional frame skip | Raw feature parquets per split |
-| **4** | `Step 4 - Complete Visual data.py` | Everything in Step 3 **plus** 3D head pose (PnP yaw/pitch/roll, yaw velocity, geometric AttentionScore) | `daisee_features_train.parquet`, `_validation.parquet`, `_test.parquet` |
+| **4** | `Step 4 - Complete Visual data.py` | Everything in Step 3 **plus** 3D PnP head pose (yaw/pitch/roll, yaw velocity, geometric AttentionScore) | `daisee_features_train.parquet`, `_validation.parquet`, `_test.parquet` |
 | **5** | `Step 5 - ML Model.py` | Binary attention classifier: sliding windows → BiLSTM v2 → metrics & live inference config | `results_attention/` |
 
 Steps 1–2 validate feature math on the **Human Faces** image set. Steps 3–4 scale to **DAiSEE**. Step 5 is the production-oriented model.
