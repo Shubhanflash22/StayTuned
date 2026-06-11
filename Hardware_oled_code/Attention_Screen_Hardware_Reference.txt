@@ -1,0 +1,325 @@
+================================================================
+ATTENTION SCREEN PROJECT
+Pin Configuration & Hardware Specs Reference
+================================================================
+
+This document collects the wiring, pin assignments, and hardware
+specifications for the attention-classifier display setup using a
+LilyGO T-SIM7000G ESP32 board with a 0.96" SSD1306 OLED over I2C.
+
+
+================================================================
+1. QUICK WIRING REFERENCE
+================================================================
+
+--- OLED to T-SIM7000G (4 wires) ---
+
+OLED GND  ->  T-SIM7000G GND       (black wire)
+OLED VCC  ->  T-SIM7000G 3.3V      (red wire)
+OLED SCL  ->  T-SIM7000G GPIO 22   (yellow wire, I2C clock)
+OLED SDA  ->  T-SIM7000G GPIO 21   (blue wire, I2C data)
+
+OLED notes:
+- GPIO 21 = Wire_SDA on T-SIM7000G silkscreen
+- GPIO 22 = Wire_SCL on T-SIM7000G silkscreen
+- OLED module has an onboard regulator that accepts 3.3V or 5V
+- Stick with 3.3V for safety
+
+--- Buzzer to T-SIM7000G (2 wires) ---
+
+Buzzer +  ->  T-SIM7000G GPIO 25   (signal, positive/longer leg)
+Buzzer -  ->  T-SIM7000G GND       (ground, negative/shorter leg)
+
+Buzzer notes:
+- GPIO 25 supports the ESP32's LEDC hardware tone generator
+- Works with both active and passive buzzers (set type in code)
+- Small buzzers (<20 mA) connect directly to the GPIO
+- Larger buzzers need a transistor driver (NPN, ~1k base resistor)
+- Buzzer rings ONLY when attention mode is active
+
+
+================================================================
+2. OLED DISPLAY SPECIFICATIONS
+================================================================
+
+--- Display Properties ---
+
+Driver chip:        SSD1306
+Resolution:         128 x 64 pixels
+Screen size:        0.96 inch diagonal
+Active area:        ~21.7 x 11.2 mm
+Pixel pitch:        ~0.17 mm
+Display type:       Passive matrix OLED (PMOLED)
+Colors:             Two-zone monochrome (top 16 rows yellow,
+                    bottom 48 rows blue) — PHYSICAL, not software
+Viewing angle:      >160 degrees
+Contrast ratio:     10,000:1
+Response time:      ~10 microseconds
+
+--- Electrical Properties ---
+
+Operating voltage:  3.3V to 5V (onboard regulator)
+Logic levels:       3.3V tolerant (safe for ESP32)
+Current draw:       ~8 mA typical, up to ~20 mA all-on
+Sleep current:      <10 uA
+Interface:          I2C
+I2C address:        0x3C (default), some units are 0x3D
+I2C clock:          Up to 400 kHz (Fast Mode)
+Pins exposed:       GND, VCC, SCL, SDA
+
+--- Notes on the Two-Color Panel ---
+
+- The yellow/blue split is a PHYSICAL property of the panel's
+  phosphor layout — it cannot be changed in software.
+- Top 16 rows (y = 0 to 15) emit yellow light when pixels are on.
+- Bottom 48 rows (y = 16 to 63) emit blue light when pixels are on.
+- Off pixels are true black (OLEDs emit no light when off).
+- Place header text and status info in the top yellow strip.
+- Place graphics and body content in the blue area.
+
+
+================================================================
+3. BUZZER SPECIFICATIONS
+================================================================
+
+--- Buzzer Types ---
+
+ACTIVE buzzer:
+  - Generates its own tone internally when powered
+  - Just needs HIGH (on) or LOW (off) signal
+  - Usually has a sticker on top, or marked "active"
+  - Simpler to use, fixed pitch (typically 2-3 kHz)
+
+PASSIVE buzzer:
+  - Needs a square wave at a specific frequency
+  - Pitch is controllable (you choose the frequency)
+  - Better for varied or musical sounds
+  - Usually unmarked or labeled "passive"
+
+If unsure which you have: try passive mode first in the code.
+If no sound, switch to active mode.
+
+--- Electrical Properties ---
+
+Operating voltage:  3-5V (most small piezo buzzers)
+Current draw:       5-30 mA typical
+Direct GPIO drive:  Safe for buzzers under ~20 mA
+Transistor needed:  For louder buzzers >20 mA
+Frequency range:    Passive: 100 Hz - 10 kHz
+                    Active: fixed by manufacturer (usually ~2 kHz)
+Polarity:           Yes — longer leg is positive
+
+--- Sound Configuration in Code ---
+
+BUZZER_PIN          GPIO 25
+BUZZER_TYPE_ACTIVE  true (active) or false (passive)
+BUZZER_FREQ         2000 Hz (passive only — adjust 500-3000)
+BEEP_ON_MS          200   (how long each beep lasts)
+BEEP_OFF_MS         1800  (silence between beeps)
+
+Default pattern: 200ms beep + 1800ms silence = one beep every 2s.
+For more urgent attention: 100ms on / 400ms off (rapid).
+For gentler reminder: 300ms on / 3000ms off (occasional).
+
+
+
+
+Board:                  LilyGO T-SIM7000G ESP32
+MCU module:             ESP32-WROVER-B
+Core:                   Xtensa LX6 dual-core, up to 240 MHz
+SRAM:                   520 KB internal + 8 MB PSRAM
+Flash:                  4 MB SPI flash
+Wireless:               Wi-Fi 802.11 b/g/n 2.4 GHz, BT 4.2 + BLE
+Cellular modem:         SIM7000G (LTE Cat-M1, NB-IoT, GPRS, GNSS)
+SIM type:               Nano SIM only
+Onboard SD slot:        microSD (uses GPIO 2, 13, 14, 15)
+Power input:            USB-C 5V, or 18650 Li-ion battery (3.7V)
+Battery management:     Onboard TP4056-style charger
+USB-to-serial chip:     CP2104 (needs Silicon Labs driver on Windows)
+Operating voltage:      3.3V (logic)
+Operating current:      ~100 mA idle, peaks ~2 A during modem TX
+
+
+================================================================
+5. RESERVED PINS — DO NOT USE
+================================================================
+
+These GPIOs are physically connected to onboard peripherals on the
+T-SIM7000G. Using them for other purposes will cause conflicts.
+
+GPIO 4    -> SIM7000G PWRKEY (cellular modem power control)
+GPIO 26   -> SIM7000G TX     (modem UART)
+GPIO 27   -> SIM7000G RX     (modem UART)
+GPIO 2    -> microSD MISO    (SD card slot)
+GPIO 13   -> microSD CS      (SD card slot)
+GPIO 14   -> microSD SCLK    (SD card slot)
+GPIO 15   -> microSD MOSI    (SD card slot)
+GPIO 21   -> I2C SDA         (used by OLED in this project)
+GPIO 22   -> I2C SCL         (used by OLED in this project)
+GPIO 25   -> Buzzer signal   (used by buzzer in this project)
+GPIO 6-11 -> Internal SPI flash — NEVER USE
+
+
+================================================================
+6. FREE GPIOs AVAILABLE FOR EXPANSION
+================================================================
+
+If the project grows to include sensors, buttons, or other
+peripherals, these GPIOs are available:
+
+GPIO 12   I/O          Strapping pin (avoid using during boot)
+GPIO 18   I/O          VSPI SCK — free if not using SPI
+GPIO 19   I/O          VSPI MISO — free if not using SPI
+GPIO 23   I/O          VSPI MOSI — free if not using SPI
+GPIO 32   I/O + ADC    Touch-capable, ADC channel
+GPIO 33   I/O + ADC    Touch-capable, ADC channel
+GPIO 34   Input only   ADC input, no pull-up/down, no output
+GPIO 35   Input only   ADC input, no pull-up/down, no output
+GPIO 36   Input only   (SVP) ADC, sensor amplifier input
+GPIO 39   Input only   (SVN) ADC, sensor amplifier input
+GPIO 0    I/O          BOOT button strapping pin — use carefully
+GPIO 5    I/O          Strapping pin — usable
+
+
+================================================================
+7. I2C BUS CONFIGURATION
+================================================================
+
+Bus:           Wire (default I2C peripheral)
+SDA pin:       GPIO 21
+SCL pin:       GPIO 22
+OLED address:  0x3C (default)
+Bus speed:     400 kHz (Fast Mode)
+Pull-ups:      Built into OLED module (4.7 kOhm typical)
+
+Initialization code:
+
+    #include <Wire.h>
+    Wire.begin(21, 22);        // SDA = 21, SCL = 22
+    Wire.setClock(400000);     // optional: enable Fast Mode
+
+
+================================================================
+8. SOFTWARE STACK
+================================================================
+
+--- Required Libraries ---
+
+ESP32 board package      Espressif Systems (via Boards Manager)
+Adafruit GFX Library     Adafruit (via Library Manager)
+Adafruit SSD1306         Adafruit (via Library Manager)
+Adafruit BusIO           Auto-installed as dependency
+Wire                     Built into Arduino core
+USB driver               Silicon Labs CP210x VCP (Windows only)
+
+--- Library Installation ---
+
+1. Open Arduino IDE -> Tools -> Manage Libraries
+2. Search and install: Adafruit GFX Library
+3. Search and install: Adafruit SSD1306
+4. Adafruit BusIO is installed automatically
+
+--- Board Setup ---
+
+1. File -> Preferences -> Additional Board Manager URLs:
+
+   https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json
+
+2. Tools -> Board -> Boards Manager -> search "esp32"
+   -> install "esp32 by Espressif Systems"
+
+3. Tools -> Board -> ESP32 Arduino -> ESP32 Wrover Module
+
+4. Tools -> Port -> select COM port that appears when board
+   is plugged in (Windows may require Silicon Labs CP210x driver)
+
+
+================================================================
+9. POWER CONSIDERATIONS
+================================================================
+
+- USB-C provides 5V; onboard regulator steps it to 3.3V for logic.
+- OLED draws ~20 mA at full brightness — negligible.
+- Buzzer draws ~5-30 mA when sounding — negligible.
+- ESP32 alone draws ~100 mA in normal operation.
+- If the SIM7000G modem is activated, peak current can spike
+  to ~2 A during transmission.
+- Use a quality USB cable and port, or power from an 18650 battery.
+- Brownouts during display init cause the OLED to stay blank even
+  with valid wiring — always verify with a fresh, well-powered
+  USB source.
+
+
+================================================================
+10. QUICK DIAGNOSTIC CHECKS
+================================================================
+
+--- OLED Not Showing ---
+
+- Verify VCC is on 3.3V, not 5V (3.3V is safer).
+- Confirm SDA and SCL aren't swapped (SDA = 21, SCL = 22).
+- Run I2C scanner sketch to confirm display is at 0x3C (or 0x3D).
+- Make sure Wire.begin(21, 22) uses correct order: SDA first.
+- Check that Adafruit_SSD1306 and Adafruit_GFX are both installed.
+
+--- I2C Scanner Sketch ---
+
+    #include <Wire.h>
+    void setup() {
+      Serial.begin(115200);
+      Wire.begin(21, 22);
+      delay(500);
+      Serial.println("Scanning I2C...");
+      for (byte a = 1; a < 127; a++) {
+        Wire.beginTransmission(a);
+        if (Wire.endTransmission() == 0) {
+          Serial.print("Found device at 0x");
+          Serial.println(a, HEX);
+        }
+      }
+    }
+    void loop() {}
+
+--- Board Not Recognized ---
+
+- Install Silicon Labs CP210x VCP driver (Windows).
+- Use a data-capable USB-C cable, not a charge-only cable.
+- Hold BOOT button during upload if board doesn't enter
+  download mode automatically.
+
+--- Buzzer Not Sounding ---
+
+- Check polarity: longer leg (+) goes to GPIO 25, shorter to GND.
+- If passive buzzer mode is set but you have an active buzzer
+  (or vice versa), switch BUZZER_TYPE_ACTIVE in the code.
+- Verify attentionActive flag is true (try sending '0' over serial).
+- Test the buzzer alone with a basic sketch:
+
+    void setup() { pinMode(25, OUTPUT); }
+    void loop() {
+      digitalWrite(25, HIGH); delay(200);
+      digitalWrite(25, LOW);  delay(800);
+    }
+
+  If you hear clicks (not a tone), it's a passive buzzer.
+  If you hear a steady tone, it's an active buzzer.
+- For passive buzzers that sound too quiet, try frequencies
+  closer to the resonant peak (often 2-3 kHz).
+
+
+================================================================
+11. SUMMARY
+================================================================
+
+With this configuration, the entire display + buzzer subsystem
+uses just 6 wires total: 4 for the OLED (power + I2C) and 2 for
+the buzzer (signal + ground). This leaves the rest of the
+T-SIM7000G's GPIOs available for sensors, additional buttons,
+the cellular modem, GPS, or microSD storage. The OLED's small
+physical footprint, low power draw, and the buzzer's audible
+alert make for a compact, attention-grabbing setup for the
+attention-classifier project.
+
+================================================================
+END OF DOCUMENT
+================================================================
