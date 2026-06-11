@@ -1,0 +1,10 @@
+StayTuned — Temporal Smoothing Results
+=============================================
+Smoothing window: 3 chunks
+Predictions changed: 0 / 331
+
+Metric             Raw    Smoothed
+accuracy         1.000       1.000
+precision        1.000       1.000
+recall           1.000       1.000
+f1               1.000       1.000

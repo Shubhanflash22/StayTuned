@@ -4,7 +4,7 @@
 **UC San Diego · Team 18 · Spring 2026**  
 Shubhan Mital · Shlok Rupesh Bagmar · Shambhavi Singh · Mitali Agrawal
 
-StayTuned estimates whether a student or driver is **attentive** or **distracted** in real time by combining **visual** cues (face geometry, gaze, head pose) and **audio** cues (microphone activity during a lecture). The end goal is a deployable system: a live webcam and microphone feed the same features the models were trained on, and an alert fires when fused attention drops below a threshold.
+StayTuned estimates whether a student or driver is **attentive** or **distracted** in real time by combining **visual** cues (face geometry, gaze, head pose) and **audio** cues (microphone activity during a lecture). The system is **complete and deployable**: trained audio and video classifiers are fused in `Combined/`, which supports offline video batch processing, live webcam + microphone inference, and validation against ground-truth spreadsheets. A companion **ESP32 OLED + buzzer** hardware alert is provided under `Hardware_oled_code/`.
 
 ---
 
@@ -15,81 +15,89 @@ StayTuned estimates whether a student or driver is **attentive** or **distracted
 3. [Visual Pipeline (Active Path)](#3-visual-pipeline-active-path)
 4. [Audio Pipeline](#4-audio-pipeline)
 5. [Alternate Visual Approach (TBD)](#5-alternate-visual-approach-tbd)
-6. [Multimodal Fusion (Planned)](#6-multimodal-fusion-planned)
-7. [Current Results](#7-current-results)
-8. [Requirements & Installation](#8-requirements--installation)
-9. [How to Run](#9-how-to-run)
-10. [Design Decisions](#10-design-decisions)
-11. [Known Limitations & Future Work](#11-known-limitations--future-work)
+6. [Multimodal Fusion](#6-multimodal-fusion)
+7. [Hardware Alert Display](#7-hardware-alert-display)
+8. [Current Results](#8-current-results)
+9. [Requirements & Installation](#9-requirements--installation)
+10. [How to Run](#10-how-to-run)
+11. [Design Decisions](#11-design-decisions)
+12. [Known Limitations & Future Work](#12-known-limitations--future-work)
 
 ---
 
 ## 1. System Overview
 
-The project is split into independently trainable subsystems that expose continuous scores for a future fusion layer:
+The project is split into independently trainable subsystems that feed a shared fusion layer:
 
 ```
                     ┌─────────────────────────────────────┐
   microphone  ───►  │  AUDIO COMPONENT                    │
-                    │  audio_classifier/                  ├──►  s_audio ∈ [0, 1]
+                    │  Audio_Classifier/                  ├──►  s_audio ∈ [0, 1]
                     │  (Whisper → chunks → ML classifier) │
                     └─────────────────────────────────────┘
                                           │
                                           ▼
                                ┌──────────────────────┐
-                               │  Fusion + hysteresis │──►  alert / UI
-                               │  (not yet in repo)   │
+                               │  Combined/           │──►  Excel report / live alert
+                               │  weighted fusion     │     + optional OLED hardware
                                └──────────────────────┘
                                           ▲
                     ┌─────────────────────────────────────┐
   webcam      ───►  │  VIDEO COMPONENT                    │
-                    │  Steps 1–5 (MediaPipe + BiLSTM)     ├──►  s_video ∈ [0, 1]
+                    │  Video_Classifier/ (Steps 1–5)      ├──►  s_video ∈ [0, 1]
                     │  OR TBD/ CNN ensemble (PyTorch)     │
                     └─────────────────────────────────────┘
 ```
 
 | Component | Technology | Training data | Output artifact |
 | :--- | :--- | :--- | :--- |
-| **Video (primary)** | MediaPipe landmarks → 10 geometric features → BiLSTM | DAiSEE video dataset | `results_attention/bilstm_attention.keras`, `inference_config.json` |
-| **Video (alternate)** | Dlib HOG crop → ResNet / AlexNet / VGG / FaceNet ensemble | Human Faces images + DAiSEE frames | `models/*.pth` (when trained) |
-| **Audio** | Whisper transcripts → 30–60 s chunks → ~75 audio features → LR / RF | Team-recorded lecture audio | `model_output/trained_model.joblib` |
-| **Fusion** | Weighted combination + temporal hysteresis | — | Planned: `s_fused ≈ 0.6·s_video + 0.4·s_audio` |
+| **Video (primary)** | MediaPipe landmarks → 10 geometric features → BiLSTM | DAiSEE video dataset | `Video_Classifier/results_attention/bilstm_attention.keras`, `inference_config.json` |
+| **Video (alternate)** | Dlib HOG crop → ResNet / AlexNet / VGG / FaceNet ensemble | Human Faces images + DAiSEE frames | `TBD/models/*.pth` (when trained) |
+| **Audio** | Whisper transcripts → 5–10 s chunks → ~75 audio features → LR / RF | Team-recorded lecture audio | `Audio_Classifier/model_output/trained_model.joblib` |
+| **Fusion** | Weighted combination in 5-second intervals | Team evaluation videos | `Combined/multimodal_attention_detector.py` → `s_fused = 0.85·s_video + 0.15·s_audio` |
+| **Hardware** | ESP32 + SSD1306 OLED + piezo buzzer | — | `Hardware_oled_code/oled_pay_attention.ino` |
 
-**What is in this repo today:** the full geometric visual pipeline (Steps 1–5), trained BiLSTM weights and evaluation under `results_attention/`, and the complete audio preprocessing + training stack under `audio_classifier/`. Fusion, hardware alerts, and a production UI are described in the project proposal but not implemented here yet.
+**What is in this repo:** the full geometric visual pipeline (`Video_Classifier/`, Steps 1–5) with trained BiLSTM weights, the complete audio preprocessing + training stack (`Audio_Classifier/`), the **multimodal integrator** (`Combined/`) for offline video analysis and live webcam inference, validation tooling, hyperparameter tuning for fusion weights, and the physical alert hardware firmware (`Hardware_oled_code/`).
 
 ---
 
 ## 2. Repository Structure
 
 ```
-StayTuned/
+Codes/
 │
-├── Step 1 - Point detection for images.py      # Landmarks on static images
-├── Step 2 - EAR MAR Gaze ratios for images.py    # EAR / MAR / gaze from landmarks
-├── Step 3 - Feature extraction for videos.py     # Video features (no head pose)
-├── Step 4 - Complete Visual data.py              # Full video features + head pose (DAiSEE)
-├── Step 5 - ML Model.py                          # BiLSTM training & evaluation
+├── README.md                                     # This file — full project overview
 │
-├── results_attention/                            # Step 5 outputs (model + metrics)
-│   ├── bilstm_attention.keras
-│   ├── inference_config.json
-│   ├── best_model.keras
-│   ├── summary.csv
-│   └── train/ | val/ | test/                     # per-split predictions & plots
+├── Video_Classifier/                             # Visual subsystem (primary path)
+│   ├── Step 1 - Point detection for images.py
+│   ├── Step 2 - EAR MAR Gaze ratios for images.py
+│   ├── Step 3 - Feature extraction for videos.py
+│   ├── Step 4 - Complete Visual data.py
+│   ├── Step 5 - ML Model.py
+│   ├── results_attention/                        # Trained BiLSTM + metrics
+│   └── README_Visual.md                          # Visual pipeline deep dive
 │
-├── audio_classifier/                               # Audio subsystem (see its README)
+├── Audio_Classifier/                             # Audio subsystem
 │   ├── audioconverter.py                         # 6-stage preprocessing pipeline
 │   ├── feature_extractor.py
 │   ├── train_model.py
 │   ├── temporal_smoothing.py
-│   └── README.md                                 # Detailed audio documentation
+│   ├── model_output/                             # trained_model.joblib + reports
+│   └── README.md
 │
-├── TBD/                                          # Alternate CNN-based visual path
-│   ├── Facial feature extractor.py               # ResNet + AlexNet + VGG + FaceNet ensemble
-│   └── Facial feature extractor README.md
+├── Combined/                                     # Multimodal fusion (final integrator)
+│   ├── multimodal_attention_detector.py          # Offline video + live webcam
+│   ├── validate_predictions.py                 # Compare predictions vs ground truth
+│   ├── Hyperparameter Tuning.py                # Sweep fusion weights & thresholds
+│   └── README_combined.md
 │
-├── README.md                                     # This file — full project overview
-└── README_Visual.md                              # Visual-only deep dive (Steps 1–5)
+├── Hardware_oled_code/                           # Physical alert display + buzzer
+│   ├── oled_pay_attention.ino
+│   └── README.md
+│
+└── TBD/                                          # Alternate CNN-based visual path
+    ├── Facial feature extractor.py
+    └── Facial feature extractor README.md
 ```
 
 **External data (not in repo):**
@@ -151,15 +159,15 @@ After labelling, these columns are dropped: `Boredom`, `Engagement`, `Confusion`
 
 ### Sequence building (BiLSTM v2)
 
-- **Window:** 300 frames (~10 s at 30 fps) → 10 timesteps × 30 frames; each timestep = mean of its 30 frames across the 10 features.
-- **Training stride:** 5 frames (dense overlap, ~10× more samples than one sequence per clip).
-- **Val / test stride:** 15 frames (less redundant evaluation windows).
+- **Window:** 5 seconds of frames (e.g. 150 frames at 30 fps) → **5 timesteps × 1 second each**; each timestep = mean of its 1-second block across the 10 features.
+- **Training stride:** 5 frames (dense overlap for data augmentation).
+- **Val / test stride:** 5 frames.
 - **Window label:** majority vote of frame-level `Attention` inside the window.
 
 ### Model architecture
 
 ```
-Input (batch, 10 timesteps, 10 features)
+Input (batch, 5 timesteps, 10 features)
   └─ BatchNormalization
   └─ Dense(64, relu) + LayerNorm
   └─ BiLSTM(128, return_sequences=True) + Dropout(0.3)
@@ -183,20 +191,20 @@ Changing `T_label` relabels the dataset. Changing `T_decision` only shifts preci
 ### Live deployment (video score)
 
 1. Load `bilstm_attention.keras` and `inference_config.json`.
-2. Run the Step 4 MediaPipe + head-pose pipeline on each frame → 10 values.
-3. Keep a rolling buffer of 300 frames.
-4. Every 30 new frames, build the 10×10 sequence, apply saved scaler, forward pass.
-5. `s_video = sigmoid(output)`; alert if `s_video < T_decision` (or map to binary for fusion).
+2. Run the Step 4 MediaPipe + head-pose pipeline on each frame → 10 values (with Kalman-smoothed pose).
+3. Keep a rolling buffer of 5 seconds of frames (~150 at 30 fps).
+4. Every second, build the 5×10 sequence (mean of each 1-second block), apply saved scaler, forward pass.
+5. `s_video = sigmoid(output)`; used directly or passed to the fusion layer in `Combined/`.
 
 No DAiSEE columns exist at runtime — by design.
 
-For Step-by-step formulas, plots, and file-level detail, see **`README_Visual.md`**.
+For step-by-step formulas, plots, and file-level detail, see **`Video_Classifier/README_Visual.md`**.
 
 ---
 
 ## 4. Audio Pipeline
 
-The **`audio_classifier/`** folder is a self-contained subsystem that turns raw lecture/student microphone recordings into a binary **attentive / distracted** classifier and a deployable **`s_audio`** score.
+The **`Audio_Classifier/`** folder is a self-contained subsystem that turns raw lecture/student microphone recordings into a binary **attentive / distracted** classifier and a deployable **`s_audio`** score.
 
 ### What it does
 
@@ -229,7 +237,7 @@ feats = extract_features("path/to/chunk.wav")
 # Load joblib model → probability → s_audio
 ```
 
-**Full documentation:** [`audio_classifier/README.md`](audio_classifier/README.md) (scripts, folder layout, troubleshooting, RAVDESS validation).
+**Full documentation:** [`Audio_Classifier/README.md`](Audio_Classifier/README.md) (scripts, folder layout, troubleshooting, RAVDESS validation).
 
 ---
 
@@ -247,24 +255,63 @@ See **`TBD/Facial feature extractor README.md`** for CONFIG reference, runtimes,
 
 ---
 
-## 6. Multimodal Fusion (Planned)
+## 6. Multimodal Fusion
 
-Per the project proposal (not yet coded in this repository):
+The **`Combined/`** folder is the final deployable integrator. It loads the trained video and audio models from their sibling directories and fuses their per-interval scores.
+
+### Fusion formula
+
+For each 5-second interval:
 
 ```
-s_fused = w_v · s_video + w_a · s_audio     (typical weights: w_v ≈ 0.6, w_a ≈ 0.4)
+s_fused = 0.85 · s_video + 0.15 · s_audio
 ```
 
-Temporal **hysteresis** on `s_fused` reduces alert flicker (audio `temporal_smoothing.py` prototypes this on chunks). The fusion layer should load:
+| Parameter | Value | Notes |
+| :--- | :--- | :--- |
+| **w_video** | 0.85 | Raw BiLSTM sigmoid probability |
+| **w_audio** | 0.15 | Attentive-class probability from `trained_model.joblib` |
+| **Decision threshold** | 0.37 | `Yes` (attentive) if `s_fused ≥ 0.37`, else `No` |
 
-- Video: `results_attention/bilstm_attention.keras` + `inference_config.json`
-- Audio: `model_output/trained_model.joblib` + `extract_features()` from `audio_classifier/feature_extractor.py`
+If the audio model is missing, the system falls back to **video-only mode** (`s_fused = s_video`) without crashing.
+
+Weights and threshold were tuned with `Hyperparameter Tuning.py` against team ground-truth spreadsheets. Audio `temporal_smoothing.py` prototypes chunk-level hysteresis during training; the live and offline fusion paths operate on 5-second intervals.
+
+### What `Combined/` provides
+
+| Script | Purpose |
+| :--- | :--- |
+| `multimodal_attention_detector.py` | Offline single-video or batch-folder processing → Excel report; `--live` for webcam + mic with on-screen red overlay and `PLEASE PAY ATTENTION` console alert |
+| `validate_predictions.py` | Compare generated Excel vs ground truth (accuracy, precision, recall, F1, confusion matrix) |
+| `Hyperparameter Tuning.py` | One-pass score collection per video, then grid search over `(w_video, w_audio, threshold)` without re-running feature extraction |
+
+### Model paths (auto-resolved)
+
+By default, `multimodal_attention_detector.py` loads:
+
+- Video: `Video_Classifier/results_attention/bilstm_attention.keras` + `inference_config.json`
+- Audio: `Audio_Classifier/model_output/trained_model.joblib`
+- MediaPipe: `Video_Classifier/face_landmarker.task`
+
+Override with `--video-model-dir` and `--audio-model-dir` if needed.
+
+**Full documentation:** [`Combined/README_combined.md`](Combined/README_combined.md).
 
 ---
 
-## 7. Current Results
+## 7. Hardware Alert Display
 
-### Visual — BiLSTM v2 (`results_attention/summary.csv`)
+The **`Hardware_oled_code/`** folder contains firmware for a **LilyGO T-SIM7000G ESP32** driving a **0.96" SSD1306 OLED** (I2C) and a **piezo buzzer**. When attention drops, the display shows a warning and the buzzer beeps in a timed on/off pattern.
+
+This is a standalone physical alert channel — complementary to the software overlay in `Combined/` live mode. Wire SDA/SCL to GPIO 21/22, buzzer signal to GPIO 25.
+
+**Full documentation:** [`Hardware_oled_code/README.md`](Hardware_oled_code/README.md).
+
+---
+
+## 8. Current Results
+
+### Visual — BiLSTM v2 (`Video_Classifier/results_attention/summary.csv`)
 
 | Split | Samples | Accuracy | Precision | Recall | F1 | Macro F1 | ROC-AUC |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -278,11 +325,15 @@ Val metrics are weaker than train (expected with person-level DAiSEE splits and 
 
 ### Audio
 
-Metrics depend on collected team data and are written to `audio_classifier/model_output/model_results.txt` after `train_model.py`. **Recall on the distracted class** is the headline metric for this subsystem. Run `python ravdness_verify.py` to validate the feature extractor on RAVDESS (pipeline code check, not attention labels).
+Metrics depend on collected team data and are written to `Audio_Classifier/model_output/model_results.txt` after `train_model.py`. **Recall on the distracted class** is the headline metric for this subsystem. Run `python ravdness_verify.py` to validate the feature extractor on RAVDESS (pipeline code check, not attention labels).
+
+### Multimodal fusion
+
+Run `Combined/validate_predictions.py` against team ground-truth Excel sheets to obtain fused accuracy, precision, recall, and F1. Use `Hyperparameter Tuning.py` to reproduce the weight/threshold search that produced `w_v = 0.85`, `w_a = 0.15`, and threshold `0.37`.
 
 ---
 
-## 8. Requirements & Installation
+## 9. Requirements & Installation
 
 ### Visual (Steps 1–5)
 
@@ -304,7 +355,17 @@ pip install numpy pandas scipy scikit-learn matplotlib joblib \
 ```
 
 - **ffmpeg** on PATH
-- See [`audio_classifier/README.md`](audio_classifier/README.md) for RAVDESS layout and folder structure
+- See [`Audio_Classifier/README.md`](Audio_Classifier/README.md) for RAVDESS layout and folder structure
+
+### Combined (fusion + live inference)
+
+```bash
+pip install tensorflow opencv-python mediapipe librosa soundfile openpyxl \
+            scikit-learn pandas numpy joblib
+```
+
+- **ffmpeg** on PATH (for audio track extraction from video)
+- Conda environment `facemesh_env` is recommended for MediaPipe compatibility (see `Combined/README_combined.md`)
 
 ### TBD CNN path
 
@@ -315,9 +376,13 @@ pip install torch torchvision facenet-pytorch dlib opencv-python \
 
 ---
 
-## 9. How to Run
+## 10. How to Run
 
 ### Visual — end-to-end (DAiSEE → trained model)
+
+```bash
+cd Video_Classifier
+```
 
 1. Update `DATA_DIRS`, `LABELS_CSV`, and `MODEL_PATH` in **`Step 4 - Complete Visual data.py`**.
 2. Run Step 4 → produces `daisee_features_*.parquet`.
@@ -328,7 +393,7 @@ Optional: run Steps 1–2 on Human Faces to validate EAR/MAR/gaze; Step 3 if you
 ### Audio — happy path
 
 ```bash
-cd audio_classifier
+cd Audio_Classifier
 python test_setup_helper.py setup    # create person folders
 # add recordings under audio/<Person>/
 python test_setup_helper.py check    # validate naming
@@ -341,16 +406,48 @@ python generate_report.py
 
 Or: `python run_all_test.py` for an integrated smoke test.
 
+### Multimodal fusion — happy path
+
+```bash
+cd Combined
+```
+
+**Single video → Excel report:**
+```bash
+python multimodal_attention_detector.py --video-path "path/to/video.mp4" --output-excel predictions.xlsx
+```
+
+**Batch folder → one Excel sheet:**
+```bash
+python multimodal_attention_detector.py --videos-folder "videos/" --output-excel all_predictions.xlsx
+```
+
+**Live webcam + microphone:**
+```bash
+python multimodal_attention_detector.py --live
+```
+
+**Validate against ground truth:**
+```bash
+python validate_predictions.py --generated predictions.xlsx --ground-truth ground_truth.xlsx
+```
+
+On Windows with Conda, use the `facemesh_env` interpreter as documented in `Combined/README_combined.md`.
+
+### Hardware alert
+
+Flash `Hardware_oled_code/oled_pay_attention.ino` to the LilyGO ESP32 via Arduino IDE (see `Hardware_oled_code/README.md`).
+
 ### Quick validation
 
 ```bash
-cd audio_classifier
+cd Audio_Classifier
 python ravdness_verify.py            # feature pipeline vs RAVDESS
 ```
 
 ---
 
-## 10. Design Decisions
+## 11. Design Decisions
 
 **Why geometric features + LSTM instead of CNNs for deployment?**  
 Live inference only needs MediaPipe + OpenCV — no GPU-heavy four-model ensemble. Features are interpretable (blink, yawn, head turn) and align with driver-monitoring literature (EAR/MAR).
@@ -370,20 +467,23 @@ CNN ensemble explores transfer learning on face crops; BiLSTM stack is the path 
 **Why focal loss and macro-F1?**  
 Class imbalance and overlapping windows make accuracy and AUC misleading; focal loss focuses on hard examples; macro-F1 penalises ignoring the minority class.
 
+**Why 0.85 / 0.15 fusion weights?**  
+Video (head pose, gaze, blink/yawn) is the stronger and more reliable modality for attention; audio adds complementary distraction cues (talking, environmental noise) but has more blind spots. Weights were selected via grid search in `Hyperparameter Tuning.py`.
+
 ---
 
-## 11. Known Limitations & Future Work
+## 12. Known Limitations & Future Work
 
 | Area | Limitation | Direction |
 | :--- | :--- | :--- |
-| **Fusion** | Not implemented | Weighted `s_fused`, hysteresis, alert UI |
 | **Video val gap** | Val F1 below train | More data, person-aware CV, calibration |
 | **Audio** | Small participant pool (4 people) | Collect more; GroupKFold mitigates but does not fix generalisation |
-| **Audio blind spots** | Brief talking while still facing screen; passive silence vs focused micro-vocalisations | Video head pose + gaze (this repo's Step 4–5) |
+| **Audio blind spots** | Brief talking while still facing screen; passive silence vs focused micro-vocalisations | Video head pose + gaze (`Video_Classifier/` Steps 4–5) |
 | **DAiSEE labels** | Clip-level scores applied to every frame in a window | Finer temporal labels or weak supervision |
-| **Paths** | Hard-coded Windows paths in scripts | Central config or environment variables |
+| **Paths** | Hard-coded Windows paths in some scripts | Central config or environment variables |
 | **Deployment** | BiLSTM + MediaPipe latency on CPU | Quantisation, frame skip, edge device profiling |
-| **CNN path** | Heavy; not wired to `s_video` stream | Distillation or abandon in favour of geometric path |
+| **Hardware ↔ software** | OLED firmware is standalone; not yet serial-linked to `Combined/` live mode | UART/Bluetooth bridge from Python to ESP32 |
+| **CNN path** | Heavy; not wired to fusion stream | Distillation or abandon in favour of geometric path |
 
 ---
 
@@ -391,10 +491,12 @@ Class imbalance and overlapping windows make accuracy and AUC misleading; focal 
 
 | Document | Contents |
 | :--- | :--- |
-| [`README_Visual.md`](README_Visual.md) | Deep dive: Steps 1–5, BiLSTM v2, live deployment |
-| [`audio_classifier/README.md`](audio_classifier/README.md) | Full audio pipeline, scripts, troubleshooting |
-| [`TBD/Facial feature extractor README.md`](TBD/Facial%20feature%20extractor%20README.md) | CNN ensemble visual path |
+| [`Video_Classifier/README_Visual.md`](Video_Classifier/README_Visual.md) | Deep dive: Steps 1–5, BiLSTM v2, live deployment |
+| [`Audio_Classifier/README.md`](Audio_Classifier/README.md) | Full audio pipeline, scripts, troubleshooting |
+| [`Combined/README_combined.md`](Combined/README_combined.md) | Multimodal fusion, live webcam, validation, hyperparameter tuning |
+| [`Hardware_oled_code/README.md`](Hardware_oled_code/README.md) | ESP32 OLED + buzzer wiring and flashing |
+| [`TBD/Facial feature extractor README.md`](TBD/Facial%20feature%20extractor%20README.md) | CNN ensemble visual path (alternate) |
 
 ---
 
-*Last updated to reflect the repository state: geometric visual pipeline (Steps 1–5) with trained weights in `results_attention/`, audio subsystem in `audio_classifier/`, and planned multimodal fusion.*
+*Last updated: complete StayTuned system — visual pipeline (`Video_Classifier/`), audio pipeline (`Audio_Classifier/`), multimodal fusion (`Combined/`), and hardware alerts (`Hardware_oled_code/`).*

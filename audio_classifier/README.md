@@ -5,8 +5,8 @@ ECE 228 · UC San Diego · Team 18 (Shlok, Shubhan, Shambhavi, Mitali)
 
 This folder contains everything for the **audio half** of StayTuned: the
 pipeline that turns raw lecture and student-microphone recordings into a
-trained, evaluated attention classifier. The video component lives
-elsewhere and will fuse with the score this subsystem produces.
+trained, evaluated attention classifier. The video component lives in
+`Video_Classifier/`; both scores are fused in `Combined/`.
 
 ---
 
@@ -23,8 +23,9 @@ This subsystem is responsible for:
   multimodal fusion layer to consume
 
 It does **not** handle: video processing, head-pose / gaze tracking, the
-fusion formula itself, hardware alerts, or the user interface. Those
-belong to other components.
+fusion logic itself, or the user interface. Those belong to
+`Video_Classifier/` and `Combined/`. Hardware alerts are in
+`Hardware_oled_code/`.
 
 ---
 
@@ -50,16 +51,13 @@ camera   ──►   VIDEO COMPONENT         ├── s_video (0..1) ──┘
             └──────────────────────────┘
 ```
 
-The video component produces its own `s_video`. The fusion layer
-combines them per the project proposal:
+The video component produces its own `s_video`. The fusion layer is implemented in the `Combined/` folder and combines them using:
 
 ```
-s_fused = w_v · s_video + w_a · s_audio        (proposal weights ≈ 0.6 / 0.4)
+s_fused = 0.85 · s_video + 0.15 · s_audio      (decision threshold = 0.37)
 ```
 
-This audio component is responsible only for producing a defensible
-`s_audio` — both as a **trained classifier** (for evaluation against
-labelled data) and as a **live score** (for real-time deployment).
+This audio component is responsible for producing a defensible `s_audio` — both as a **trained classifier** (for evaluation against labelled data) and as a **live score** (loaded from `model_output/trained_model.joblib` for real-time deployment).
 
 ---
 
@@ -358,7 +356,7 @@ filename is the label**. No separate annotation step.
    these columns are zeros and the rest of the pipeline still works.
 
 The `extract_features(wav_path)` function is the **public interface**
-for any code (including the future fusion layer or a live demo) that
+for `Combined/multimodal_attention_detector.py` and any other code that
 needs to compute features from an audio window. Import it directly:
 
 ```python
@@ -491,15 +489,21 @@ Use this when:
 
 ### 4.11 `m4a_to_wav.py` — Format Helper
 
-**Role:** small utility for batch-converting `.m4a` files to `.wav` in
-one folder.
+**Role:** small utility for batch-converting `.m4a` files to `.wav` in one folder.
 
-The main pipeline already converts m4a, so this is only needed when you
-want to pre-convert before running the full pipeline — for example, if
-you want to inspect or edit recordings in WAV form first.
+The main pipeline already converts m4a, so this is only needed when you want to pre-convert before running the full pipeline — for example, if you want to inspect or edit recordings in WAV form first.
 
-**Edit the path at the bottom of the file** to point to the folder you
-want to convert.
+**Edit the path at the bottom of the file** to point to the folder you want to convert.
+
+### 4.12 `predict_audio.py` — Inference Helper
+
+**Role:** run the trained classifier model on unlabeled recordings (Type 2 data) to predict attentive vs. distracted states over sliding windows without requiring labels.
+
+It loads `model_output/trained_model.joblib`, splits long files into 30–60 second windows, extracts features, and outputs predictions and confidence scores along with an overall file verdict.
+
+### 4.13 `sort_unsorted.py` — Dataset Sorter
+
+**Role:** parses files dropped into `unsorted_audios/`, extracts the speaker's name, checks for valid label keywords, and moves them to the appropriate `audio/<Person>/` directory (creating the directory if needed).
 
 ---
 
@@ -742,7 +746,6 @@ corresponding `.wav` files in `audio_chunks/<Person>/` and re-run.
 
 ---
 
-*This README documents the audio component as of the current commit.
-For the full ECE 228 writeup of the audio subsystem, see
-`StayTuned_Technical_Writeup.tex`. The video component and fusion layer
-are documented separately.*
+*This README documents the audio component. For the full project overview
+and fusion layer, see [`../README.md`](../README.md) and
+[`../Combined/README_combined.md`](../Combined/README_combined.md).*

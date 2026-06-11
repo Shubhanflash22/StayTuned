@@ -1,6 +1,10 @@
 # Facial Feature & Head Pose Extraction Pipeline for Attention Analysis
 
-This repository contains a comprehensive 5-step pipeline for extracting geometric facial features, 3D head pose estimation, and sequential attention classification. The end goal is **real-time driver/student distraction detection**: a live webcam feeds the same features the model was trained on, and an alert fires when predicted attention drops to 0.
+**StayTuned visual subsystem** · ECE 228 · Team 18 · UCSD
+
+This folder contains the primary 5-step pipeline for extracting geometric facial features, 3D head pose estimation, and sequential attention classification. The trained BiLSTM is consumed by `Combined/multimodal_attention_detector.py` for offline video analysis and live webcam fusion with the audio classifier.
+
+See also: [`../README.md`](../README.md) · [`../Combined/README_combined.md`](../Combined/README_combined.md)
 
 ---
 
@@ -258,3 +262,14 @@ The trained model is fully equipped for live production webcam inference using `
    ```bash
    python "Step 5 - ML Model.py"
    ```
+
+---
+
+## 🔗 Integration with Multimodal Fusion
+
+For production use and multimodal evaluation, the trained visual classifier is loaded by the `Combined/multimodal_attention_detector.py` script:
+- It loads `results_attention/bilstm_attention.keras` (with `compile=False`) and the scaling/smoothing parameters from `results_attention/inference_config.json`.
+- It processes real-time webcam streams or offline video files in 5-second intervals.
+- The visual attention probability ($s_{video}$) is fused with the audio probability ($s_{audio}$) using the weighted equation:
+  $$s_{fused} = 0.85 \times s_{video} + 0.15 \times s_{audio}$$
+- The decision threshold for fused classification is set to `0.37` (Status: `Yes` if $s_{fused} \ge 0.37$, else `No`).

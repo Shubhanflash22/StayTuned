@@ -1,8 +1,19 @@
 # Combined Multimodal Attention Classifier
 
-This package integrates the **visual attention classifier** (based on eye aspect ratios, mouth aspect ratios, gaze, and head pose) and the **audio attention classifier** (based on speech patterns, loudness, and voice pitch) to form a unified, multimodal attention-detection system.
+This folder is the **final deployable integrator** for StayTuned (ECE 228 · Team 18 · UCSD). It fuses the **visual attention classifier** from `Video_Classifier/` (EAR, MAR, gaze, head pose → BiLSTM) and the **audio attention classifier** from `Audio_Classifier/` (speech patterns, loudness, pitch → Random Forest / Logistic Regression) into a single multimodal system.
 
-It is part of the ECE 228 attention tracking project.
+### Position in the project
+
+```
+Video_Classifier/  ──►  bilstm_attention.keras + inference_config.json
+Audio_Classifier/  ──►  model_output/trained_model.joblib
+         │                        │
+         └──────────┬─────────────┘
+                    ▼
+              Combined/  ──►  Excel reports, live webcam alerts, validation
+```
+
+Models are loaded automatically from sibling directories unless overridden with `--video-model-dir` / `--audio-model-dir`.
 
 ---
 
@@ -12,6 +23,7 @@ It is part of the ECE 228 attention tracking project.
 2. **Live Webcam Alert**: Analyzes live webcam streams, smoothing visual features and tracking head orientation using an online Kalman filter. If the subject becomes distracted (attention drops below the threshold), the console displays `PLEASE PAY ATTENTION` and shows a visual red overlay warning.
 3. **Robust Fallbacks**: If the audio classifier model (`trained_model.joblib`) has not been trained or is not present, the system automatically runs in **Video-Only mode** without crashing, and switches to **Multimodal mode** when the audio model is found.
 4. **Validation Tool**: Evaluates prediction spreadsheets against ground truth Excel data to report Accuracy, Precision, Recall, F1-Score, and print Confusion Matrices.
+5. **Hyperparameter Tuning**: `Hyperparameter Tuning.py` collects raw `(s_video, s_audio)` scores once per video, then sweeps fusion weights and decision thresholds without re-running expensive feature extraction.
 
 ---
 
@@ -25,8 +37,13 @@ If you need to install additional dependencies in `facemesh_env`, run:
 ```
 
 ### Path to MediaPipe Model Task
-The script expects the MediaPipe Face Landmarker model at:
+The detector looks for `face_landmarker.task` in `Video_Classifier/` first, then falls back to the Conda env path:
 `C:\Users\shubh\anaconda3\envs\facemesh_env\face_landmarker.task`
+
+### Prerequisites
+Train both subsystems before running fusion:
+- `Video_Classifier/results_attention/bilstm_attention.keras` must exist (run Step 5).
+- `Audio_Classifier/model_output/trained_model.joblib` is optional — if missing, video-only mode is used automatically.
 
 ---
 
@@ -37,14 +54,14 @@ For any given 5-second interval, the final attention score $s_{fused} \in [0.0, 
 $$s_{fused} = w_v \times s_{video} + w_a \times s_{audio}$$
 
 where:
-* **Visual Weight ($w_v$)** = `0.6`
-* **Audio Weight ($w_a$)** = `0.4`
+* **Visual Weight ($w_v$)** = `0.85`
+* **Audio Weight ($w_a$)** = `0.15`
 * **Visual Attention ($s_{video}$)** is the raw sigmoid probability from the Bidirectional LSTM model.
-* **Audio Attention ($s_{audio}$)** is the classification probability of the attentive class from the Random Forest or Logistic Regression audio model.
+* **Audio Attention ($s_{audio}$)** is the classification probability of the attentive class from the Random Forest or Logistic Regression audio model. (If the audio model is missing, the system runs in Video-Only fallback mode where $s_{fused} = s_{video}$).
 
 ### Decision Rule
-* If $s_{fused} \ge 0.40$ (inferred from video decision threshold), the verdict is `attention`.
-* Otherwise, the verdict is `no attention`.
+* If $s_{fused} \ge 0.37$ (optimized for overall multimodal performance), the verdict is `Yes` (attentive).
+* Otherwise, the verdict is `No` (distracted).
 
 ---
 
@@ -59,7 +76,7 @@ The visual classifier does **not** use majority voting across frames. It perform
 | **3. Mean per sub-block** | Compute the **average** of all 10 features within each 1-second block → 1 feature vector per second |
 | **4. Build temporal sequence** | Stack the 5 vectors into a **(5 timesteps × 10 features)** matrix |
 | **5. BiLSTM inference** | The model sees how features **evolve over time** and outputs **one single probability** ∈ [0, 1] |
-| **6. Threshold** | If probability ≥ 0.40 → `attention`, else → `no attention` |
+| **6. Threshold** | If probability ≥ 0.40 → `Yes` (attentive), else → `No` (distracted) |
 
 The key insight is that the BiLSTM captures **temporal patterns** within the window (e.g., someone slowly drifting off vs. a sudden look-away), rather than just averaging the overall state.
 
@@ -116,3 +133,21 @@ The validator automatically detects the file name, time interval, and state labe
 * Accuracy, Precision, Recall, and F1-Scores for both Attentive and Distracted classes.
 * A detailed text-based Confusion Matrix.
 * A scikit-learn standard Classification Report.
+
+### 4. Tune Fusion Weights (Hyperparameter Search)
+Edit paths at the top of `Hyperparameter Tuning.py`, then run:
+```bash
+& "C:\Users\shubh\anaconda3\envs\facemesh_env\python.exe" "Hyperparameter Tuning.py"
+```
+This produced the production settings: `w_v = 0.85`, `w_a = 0.15`, threshold `0.37`.
+
+---
+
+## Related documentation
+
+| Document | Contents |
+| :--- | :--- |
+| [`../README.md`](../README.md) | Full StayTuned project overview |
+| [`../Video_Classifier/README_Visual.md`](../Video_Classifier/README_Visual.md) | Visual BiLSTM pipeline |
+| [`../Audio_Classifier/README.md`](../Audio_Classifier/README.md) | Audio training pipeline |
+| [`../Hardware_oled_code/README.md`](../Hardware_oled_code/README.md) | Physical OLED + buzzer alert hardware |

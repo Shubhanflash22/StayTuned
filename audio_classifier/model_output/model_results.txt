@@ -1,0 +1,42 @@
+StayTuned — Audio Attention Model Results
+==================================================
+Dataset: 331 chunks, 75 features, 6 participants
+Evaluation: GroupKFold cross-validation (split by person)
+
+[LogisticRegression]
+  CV folds: 5
+  Accuracy : 0.895 +/- 0.115
+  Precision: 0.702
+  Recall   : 0.721  (priority metric)
+  F1       : 0.699 +/- 0.359
+  Per-fold:
+    fold 1 (test=['SHU']): acc=0.986 prec=0.995 rec=0.989 f1=0.992
+    fold 2 (test=['SHL']): acc=0.681 prec=0.605 rec=1.000 f1=0.754
+    fold 3 (test=['RUT']): acc=0.886 prec=0.909 rec=0.769 f1=0.833
+    fold 4 (test=['AAR']): acc=0.920 prec=1.000 rec=0.846 f1=0.917
+    fold 5 (test=['MIT', 'SHA']): acc=1.000 prec=0.000 rec=0.000 f1=0.000
+
+[RandomForest]
+  CV folds: 5
+  Accuracy : 0.912 +/- 0.091
+  Precision: 0.735
+  Recall   : 0.735  (priority metric)
+  F1       : 0.726 +/- 0.368
+  Per-fold:
+    fold 1 (test=['SHU']): acc=0.850 prec=1.000 rec=0.827 f1=0.905
+    fold 2 (test=['SHL']): acc=0.766 prec=0.676 rec=1.000 f1=0.807
+    fold 3 (test=['RUT']): acc=0.943 prec=1.000 rec=0.846 f1=0.917
+    fold 4 (test=['AAR']): acc=1.000 prec=1.000 rec=1.000 f1=1.000
+    fold 5 (test=['MIT', 'SHA']): acc=1.000 prec=0.000 rec=0.000 f1=0.000
+
+BEST MODEL: RandomForest (F1 = 0.726)
+
+Pooled classification report (best model):
+              precision    recall  f1-score   support
+
+   attentive       0.72      0.89      0.79        97
+  distracted       0.95      0.85      0.90       234
+
+    accuracy                           0.86       331
+   macro avg       0.83      0.87      0.85       331
+weighted avg       0.88      0.86      0.87       331
